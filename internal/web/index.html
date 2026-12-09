@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>filharmony</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --fg: #1d2330; --muted: #667085; --line: #e3e6eb;
+  --accent: #2f6fed; --ok: #1a7f4b; --warn: #a15c00; --bad: #c2332b; --code: #f0f2f5;
+  --chip-ok: #e3f4ea; --chip-warn: #fdf0dc; --chip-bad: #fbe3e1; --chip: #eef1f5;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151b; --card: #1a1e26; --fg: #e4e7ec; --muted: #8b93a3; --line: #2a303b;
+    --accent: #6a9bff; --ok: #4cc38a; --warn: #f0a842; --bad: #f06a60; --code: #232833;
+    --chip-ok: #173527; --chip-warn: #3a2b12; --chip-bad: #3d1d1b; --chip: #262c37;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+/* One screen: the page itself never scrolls, the panels do. */
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+* { scrollbar-width: thin; }
+header { flex: none; background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+header h1 { font-size: 16px; margin: 0 8px 0 0; }
+header .stat { color: var(--muted); }
+header .stat b { color: var(--fg); font-weight: 600; }
+/* Three columns, 20/20/60: services, the miner and its duties, the tables. */
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 3fr); gap: 16px; padding: 16px; }
+aside, .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 0; }
+aside section { flex: 0 1 auto; padding: 12px; }
+.col section { flex: 0 1 auto; }
+main { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); min-width: 0; min-height: 0; }
+#services { display: flex; flex-direction: column; gap: 8px; }
+#services .problems { font-size: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+/* A panel's title stays; what is below it scrolls when it doesn't fit. */
+.pbody { flex: 1; min-height: 0; overflow: auto; }
+section.wide { grid-column: 1 / -1; }
+h2 { flex: none; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+h2 .grow { flex: 1; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; }
+tr.click { cursor: pointer; }
+tr.click:hover td { background: var(--code); }
+tr.sel td { background: var(--code); }
+.scroll { overflow-x: auto; }
+.mono, code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+pre { background: var(--code); padding: 10px; border-radius: 6px; overflow: auto; max-height: 420px; margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 10px; background: var(--chip); font-size: 12px; white-space: nowrap; }
+.chip.ok { background: var(--chip-ok); color: var(--ok); }
+.chip.warn { background: var(--chip-warn); color: var(--warn); }
+.chip.bad { background: var(--chip-bad); color: var(--bad); }
+.muted { color: var(--muted); }
+.bad { color: var(--bad); }
+button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.spend { border-color: var(--warn); color: var(--warn); }
+button.danger { border-color: var(--bad); color: var(--bad); }
+input, select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+#banner { display: none; flex: none; max-height: 20vh; overflow: auto; background: var(--chip-bad); color: var(--bad); border-radius: 8px; padding: 10px 14px; margin: 16px 16px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.form { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center; margin-top: 10px; }
+.form .hint { grid-column: 2; color: var(--muted); font-size: 12px; margin-top: -6px; }
+.bar { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.bar > div { height: 100%; background: var(--accent); }
+#log .entry { border-top: 1px solid var(--line); padding: 8px 0; }
+#log .entry:first-child { border-top: 0; }
+/* Too narrow for three columns: one column, and the page scrolls. */
+@media (max-width: 1100px) {
+  html, body { height: auto; }
+  body { display: block; overflow: auto; }
+  .layout, main { display: flex; flex-direction: column; }
+  .layout { padding: 10px; gap: 10px; }
+  main { gap: 10px; }
+  section { overflow: visible; }
+  .pbody { overflow: visible; }
+  #banner { margin: 10px 10px 0; max-height: none; }
+  header { padding: 8px 10px; }
+}
+.svc { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; overflow-wrap: anywhere; }
+.svc .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.svc .name { font-weight: 600; }
+.svc.down { border-color: var(--bad); }
+.svc.warn { border-color: var(--warn); }
+.offline { color: var(--bad); }
+.exp { background: var(--chip-warn); color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 1px 8px; font-size: 12px; font-weight: 600; letter-spacing: .03em; }
+.auth { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--chip-warn); border-radius: 8px; padding: 10px 14px; margin: 16px 16px 0; }
+.auth[hidden] { display: none; }
+/* No style attributes: the content security policy forbids them. */
+.mla { margin-left: auto; }
+.mt8 { margin-top: 8px; }
+.mt10 { margin-top: 10px; }
+.mt16 { margin-top: 16px; }
+.mb8 { margin-bottom: 8px; }
+.m4 { margin: 4px 0; }
+.small { font-size: 12px; }
+.all { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>filharmony</h1>
+  <span class="exp" title="This software can lose funds and sectors. Do not use it on mainnet.">EXPERIMENTAL — private test network, not audited</span>
+  <span class="stat">network <b id="h-net">…</b></span>
+  <span class="stat">height <b id="h-height">…</b></span>
+  <span class="stat">head <b id="h-age">…</b></span>
+  <span id="h-sync" class="chip">…</span>
+  <span class="stat mla">updated <b id="h-updated">never</b></span>
+  <button id="refresh">Refresh</button>
+</header>
+<div id="banner"></div>
+<form id="auth" class="auth" hidden>
+  <label for="auth-token" id="auth-why">This page needs its token (the content of the web front end's token file).</label>
+  <input id="auth-token" type="password" autocomplete="off" required>
+  <button class="primary">Continue</button>
+  <span class="muted">Kept in this tab until it is closed.</span>
+</form>
+<div class="layout">
+<aside>
+  <section>
+    <h2>Services</h2>
+    <div class="pbody">
+      <div id="services"><span class="muted">loading…</span></div>
+    </div>
+  </section>
+</aside>
+<div class="col">
+  <section>
+    <h2>Miner</h2>
+    <div class="pbody">
+      <div id="miner"><span class="muted">loading…</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="grow">Window PoSt</span><span id="wd-buttons"></span></h2>
+    <div class="pbody">
+      <div id="wdpost"><span class="muted">loading…</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="grow">Block production</span><span id="win-buttons"></span></h2>
+    <div class="pbody">
+      <div id="winpost"><span class="muted">loading…</span></div>
+    </div>
+  </section>
+</div>
+<main>
+  <section class="wide">
+    <h2><span class="grow">Sectors</span><select id="new-sealer" title="sealer for the new sector"></select><button id="new-sector">New sector</button></h2>
+    <div class="pbody">
+      <div class="scroll" id="sectors"><span class="muted">loading…</span></div>
+      <div id="sector-detail"></div>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2><span class="grow">Sectors on chain</span><span class="muted" id="chain-sectors-count"></span></h2>
+    <div class="pbody">
+      <div class="scroll" id="chain-sectors"><span class="muted">loading…</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Proving deadlines</h2>
+    <div class="pbody">
+      <div class="scroll" id="deadlines"><span class="muted">loading…</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Jobs</h2>
+    <div class="pbody">
+      <div class="scroll" id="jobs"><span class="muted">loading…</span></div>
+      <div id="job-detail"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>All tools</h2>
+    <div class="pbody">
+      <div class="row">
+        <select id="tool-pick"></select>
+      </div>
+      <div id="tool-desc" class="muted mt8"></div>
+      <div id="tool-form" class="form"></div>
+      <div class="row mt10"><button id="tool-run" class="primary">Run</button></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="grow">Activity</span><button id="log-clear">Clear</button></h2>
+    <div class="pbody">
+      <div id="log"><span class="muted">Results of actions you run here appear in this list.</span></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+"use strict";
+const EPOCH_SECONDS = 30; // dragonfly block time; used only for clock estimates
+let meta = { tools: [], sealers: [], network: "", listen: "", read_timeout_s: 15, chain_timeout_s: 120, call_timeout_s: 1800 };
+let steps = {}; // sector state -> next tool call, from the sealer's sector_steps
+const state = {}, errs = {}; // per panel: the last answer, or why there is none
+let openSector = null, openJob = null; // {sealer, number} / {sealer, id}
+
+const $ = (id) => document.getElementById(id);
+// esc makes a value safe as HTML text and inside a quoted attribute. Every
+// value put into markup goes through it, numbers from a daemon included.
+const esc = (v) => String(v ?? "").replace(/[&<>"'`]/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const toolMeta = (name) => meta.tools.find((t) => t.name === name);
+const multi = () => meta.sealers.length > 1;
+
+// The token of a server that has token_file set. It lives in this tab's
+// sessionStorage and goes out only in the Authorization header.
+let authToken = "";
+try { authToken = sessionStorage.getItem("filharmony-token") || ""; } catch { /* no storage: asked again after a reload */ }
+function setToken(v) {
+  authToken = v;
+  try { sessionStorage.setItem("filharmony-token", v); } catch { /* kept in memory */ }
+}
+let asking = null;
+function askToken(wrong) {
+  if (!asking) asking = new Promise((resolve) => {
+    const form = $("auth");
+    $("auth-why").textContent = (wrong ? "Wrong token. " : "") + "This page needs its token (the content of the web front end's token file).";
+    form.hidden = false;
+    $("auth-token").focus();
+    form.onsubmit = (ev) => {
+      ev.preventDefault();
+      setToken($("auth-token").value.trim());
+      $("auth-token").value = "";
+      form.hidden = true;
+      asking = null;
+      resolve();
+    };
+  });
+  return asking;
+}
+
+// request sends one request to this server and returns the decoded reply. It
+// gives up after the given seconds, and asks for the token when the server
+// wants one (the wait for the answer is not counted).
+async function request(path, init, seconds) {
+  for (;;) {
+    const sent = authToken;
+    const headers = { ...(init.headers || {}) };
+    if (sent) headers.Authorization = "Bearer " + sent;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), seconds * 1000);
+    let r, body;
+    try {
+      r = await fetch(path, { ...init, headers, signal: ctl.signal });
+      if (r.status !== 401) body = await r.json();
+    } catch (e) {
+      if (ctl.signal.aborted) throw new Error(`no answer within ${seconds} s`);
+      throw new Error(r ? "HTTP " + r.status : "the web front end can't be reached");
+    } finally {
+      clearTimeout(timer);
+    }
+    if (r.status !== 401) return body;
+    // Another request may have got the new token meanwhile: then just retry.
+    if (authToken === sent) await askToken(sent !== "");
+  }
+}
+
+// How long the page waits for a tool: a little longer than the server does
+// (see /api/meta), which answers with the reason when its own time is up.
+function patience(tool) {
+  const t = toolMeta(tool);
+  const props = (t && t.input_schema && t.input_schema.properties) || {};
+  const quick = !t || (t.kind === "read" && !props.timeout_seconds);
+  if (!quick) return meta.call_timeout_s + 5;
+  return (t && t.component === "local" ? meta.chain_timeout_s : meta.read_timeout_s) + 5;
+}
+
+async function api(tool, args) {
+  const body = await request("/api/call/" + encodeURIComponent(tool), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Fil-Miner": "1" },
+    body: JSON.stringify(args || {}),
+  }, patience(tool));
+  if (!body || body.error) throw new Error((body && body.error) || "empty reply");
+  return body.result;
+}
+
+// ---------- formatting ----------
+function bytes(v) {
+  let n = Number(v || 0);
+  const u = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(n < 10 ? 2 : 1) : n) + " " + u[i];
+}
+function fil(v) {
+  if (v == null || v === "") return "—";
+  const n = Number(v);
+  return (Math.abs(n) >= 1000 ? n.toLocaleString(undefined, { maximumFractionDigits: 2 }) : n.toLocaleString(undefined, { maximumFractionDigits: 4 })) + " FIL";
+}
+function dur(sec) {
+  sec = Math.round(sec);
+  const neg = sec < 0; sec = Math.abs(sec);
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const out = h ? `${h}h ${m}m` : m ? `${m}m ${s}s` : `${s}s`;
+  return neg ? out + " ago" : out;
+}
+function epochClock(epoch) {
+  const h = height();
+  if (h == null || epoch == null) return "";
+  const t = new Date(Date.now() + (epoch - h) * EPOCH_SECONDS * 1000);
+  return t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + (epoch > h ? " (in " + dur((epoch - h) * EPOCH_SECONDS) + ")" : "");
+}
+let lastHeight = null;
+function height() {
+  const h = state.ns ? state.ns.height : state.mi ? state.mi.height : lastHeight;
+  return lastHeight = h;
+}
+function ago(iso) {
+  if (!iso) return "";
+  return dur((new Date(iso) - Date.now()) / 1000);
+}
+function ms(v) { return v ? dur(v / 1000) : ""; }
+function chip(text, cls) { return `<span class="chip ${esc(cls || "")}">${esc(text)}</span>`; }
+
+const STATE_CLASS = {
+  finalized: "ok", proven: "ok", seed_ready: "warn", c2_done: "warn", precommitted: "",
+  precommit_sent: "warn", provecommit_sent: "warn", removed: "bad",
+  snap_staged: "warn", snap_encoded: "warn", snap_proved: "warn", snap_sent: "warn",
+  upgraded: "ok", upgraded_finalized: "ok",
+};
+const JOB_CLASS = { done: "ok", running: "warn", failed: "bad", canceled: "bad", interrupted: "bad" };
+
+// ---------- actions ----------
+const CONFIRM = {
+  sector_precommit: "Sends PreCommitSectorBatch2 from the worker with the pre-commit deposit (capped by the sealer's limits).",
+  sector_prove_commit: "Sends ProveCommitSectors3 with pledge collateral (capped by the sealer's limits). Refused unless wdpost is proving.",
+  sector_snap_submit: "Sends ProveReplicaUpdates3: the chain then proves the sector's new replica holding the data. One-way. Extra pledge, if any, comes from the miner's balance.",
+  sector_snap_abort: "Deletes the staged data, the new replica and its cache. The sector on chain is untouched.",
+  sector_remove: "Deletes the sector and its files. Only possible before pre-commit.",
+  job_cancel: "Stops the running job. The sector stays in its previous state and the step can be run again.",
+  miner_create: "Creates a miner actor on chain, paying the creation deposit from the owner.",
+  miner_withdraw: "Withdraws available balance from the miner to its beneficiary.",
+  wdpost_trigger: "Submits a Window PoSt for the open deadline.",
+  wdpost_pause: "Every deadline with sectors then faults (losing power, paying penalties), and sealers refuse prove-commit.",
+  winpost_pause: "Block production stops; block rewards are forgone.",
+};
+// A tool asks first when it spends or is destructive (it deletes files or
+// stops a duty), as the tool list from /api/meta says. A tool described above
+// asks too, should its daemon be too old to send the destructive flag.
+function asksFirst(t) {
+  return t.kind === "spends" || !!t.destructive || Object.hasOwn(CONFIRM, t.name);
+}
+function confirmText(t, args) {
+  const lines = [`${t.title || t.name} (${t.name})`];
+  for (const [k, v] of Object.entries(args || {})) lines.push(`  ${k}: ${v}`);
+  const what = Object.hasOwn(CONFIRM, t.name) ? CONFIRM[t.name]
+    : t.kind === "spends" ? "This sends a chain message that spends FIL."
+    : "This deletes files or stops a duty.";
+  lines.push("", what, "", "Continue?");
+  return lines.join("\n");
+}
+
+// run is the one way an action reaches the server: the dedicated buttons and
+// the All tools form both come through here, and so through the dialog.
+async function run(tool, args) {
+  const t = toolMeta(tool);
+  if (!t) { alert(`${tool} is not available: its daemon is not configured, or has never been reached.`); return null; }
+  if (asksFirst(t) && !confirm(confirmText(t, args))) return null;
+  const entry = logStart(tool, args);
+  try {
+    const res = await api(tool, args);
+    logDone(entry, res, null);
+    refresh();
+    return res;
+  } catch (e) {
+    logDone(entry, null, e);
+    refresh();
+    return null;
+  }
+}
+
+function logStart(tool, args) {
+  const log = $("log");
+  if (log.querySelector(".muted")) log.innerHTML = "";
+  const div = document.createElement("div");
+  div.className = "entry";
+  const a = Object.keys(args || {}).length ? " " + JSON.stringify(args) : "";
+  div.innerHTML = `<div><b>${esc(tool)}</b><span class="mono muted">${esc(a)}</span> <span class="chip warn">running</span> <span class="muted">${esc(new Date().toLocaleTimeString())}</span></div>`;
+  log.prepend(div);
+  while (log.children.length > 30) log.lastChild.remove();
+  return div;
+}
+function logDone(div, res, err) {
+  const c = div.querySelector(".chip");
+  if (err) {
+    c.className = "chip bad"; c.textContent = "error";
+    div.insertAdjacentHTML("beforeend", `<pre class="bad">${esc(err.message)}</pre>`);
+    return;
+  }
+  const status = res && res.message && res.message.status;
+  c.className = "chip " + (status === "failed" ? "bad" : status === "pending" ? "warn" : "ok");
+  c.textContent = status || "ok";
+  let head = "";
+  if (res && res.message && res.message.cid) head = `<div class="mono">message ${esc(res.message.cid)} — ${esc(res.message.status)}${res.message.height ? " at " + esc(res.message.height) : ""}</div>`;
+  if (res && res.note) head += `<div>${esc(res.note)}</div>`;
+  div.insertAdjacentHTML("beforeend", head + `<details><summary class="muted">result</summary><pre>${esc(JSON.stringify(res, null, 2))}</pre></details>`);
+}
+
+// ---------- rendering ----------
+function renderHeader(ns) {
+  $("h-net").textContent = ns ? `${ns.network} v${ns.network_version}` : (meta.network || "—");
+  $("h-height").textContent = ns ? ns.height : "—";
+  $("h-age").textContent = ns ? ns.head_age : "—";
+  const s = $("h-sync");
+  if (!ns) { s.className = "chip bad"; s.textContent = "no node view"; return; }
+  const probs = ns.problems || [];
+  s.className = "chip " + (ns.synced && !probs.length ? "ok" : "bad");
+  s.textContent = ns.synced ? (probs.length ? probs.length + " problem(s)" : "synced") : "not synced";
+  s.title = probs.join("\n");
+}
+
+function component(sys, name, sealer) {
+  return sys && (sys.components || []).find((c) => c.component === name && (!sealer || c.name === sealer));
+}
+
+function renderServices(sys, err) {
+  const el = $("services");
+  if (!sys) { el.innerHTML = `<span class="${err ? "offline" : "muted"}">${esc(err || "—")}</span>`; return; }
+  const web = `<div class="svc"><div class="top"><span class="name">web</span>${chip("up", "ok")}</div>
+    <span class="mono muted">listens ${esc(meta.listen || "?")}</span><span class="muted">this page</span></div>`;
+  el.innerHTML = sys.components.map((c) => {
+    const label = c.component + (c.name ? " " + c.name : "");
+    let cls = "", st;
+    if (!c.configured) { st = chip("not configured", ""); }
+    else if (!c.reachable) { cls = "down"; st = chip("down", "bad"); }
+    else if (!c.healthy) { cls = "warn"; st = chip("problems", "warn"); }
+    else st = chip("up", "ok");
+    const why = [...(c.problems || []), c.error].filter(Boolean);
+    const lines = [];
+    if (c.url) lines.push(`<span class="mono muted" title="address this front end connects to">${esc(c.url)}</span>`);
+    if (c.listen && !(c.url || "").endsWith("//" + c.listen)) lines.push(`<span class="mono muted" title="where the daemon listens">listens ${esc(c.listen)}</span>`);
+    if (c.reachable) lines.push(`<span class="muted">${c.version ? "v" + esc(c.version) : ""}${c.uptime ? " · up " + esc(c.uptime) : ""}${c.component === "node" && c.detail && c.detail.height != null ? " · height " + esc(c.detail.height) : ""}</span>`);
+    if (c.component === "sealer" && c.detail && c.detail.sector_numbers) lines.push(`<span class="muted">sectors ${esc(c.detail.sector_numbers)}${c.detail.admin ? " · admin" : ""}</span>`);
+    return `<div class="svc ${cls}" title="${esc(why.join("\n"))}"><div class="top"><span class="name">${esc(label)}</span>${st}</div>
+      ${lines.join("")}
+      ${why.length ? `<span class="small ${c.reachable ? "muted" : "offline"}">${esc(why[0])}</span>` : ""}</div>`;
+  }).join("") + web + ((sys.problems || []).length ? `<div class="muted problems">${sys.problems.map(esc).join("<br>")}</div>` : "");
+}
+
+function renderMiner(mi, ns, err) {
+  const el = $("miner");
+  if (!mi) {
+    el.innerHTML = `<p class="muted">${esc(err || "No miner yet.")}</p>` +
+      (meta.tools.some((t) => t.name === "miner_create") ? `<p class="muted">Create one under All tools → miner_create (admin sealer).</p>` : "") +
+      (ns && ns.problems ? `<p class="bad">${ns.problems.map(esc).join("<br>")}</p>` : "");
+    return;
+  }
+  const share = Number(mi.network_raw_power) ? Number(mi.raw_power) / Number(mi.network_raw_power) : 0;
+  const dlLeft = mi.current_deadline_close - mi.height;
+  el.innerHTML = `<dl>
+    <dt>Actor</dt><dd><b>${esc(mi.actor)}</b> · owner ${esc(mi.owner)} · worker ${esc(mi.worker)}</dd>
+    <dt>Sector size</dt><dd>${esc(bytes(mi.sector_size))} · ${esc(mi.partition_sectors)} per partition</dd>
+    <dt>Raw power</dt><dd>${esc(bytes(mi.raw_power))} of ${esc(bytes(mi.network_raw_power))} ${mi.has_min_power ? chip("min power", "ok") : chip("below min power", "warn")}
+      <div class="bar"><div data-w="${esc(Math.min(100, share * 100).toFixed(1))}"></div></div></dd>
+    <dt>QA power</dt><dd>${esc(bytes(mi.qa_power))} of ${esc(bytes(mi.network_qa_power))}</dd>
+    <dt>Faulty sectors</dt><dd>${mi.faulty_sectors ? chip(mi.faulty_sectors, "bad") : 0}</dd>
+    <dt>Available</dt><dd>${esc(fil(mi.available_balance_fil))} <span class="muted">(miner)</span></dd>
+    <dt>Worker</dt><dd>${esc(fil(mi.worker_balance_fil))}</dd>
+    <dt>Deadline</dt><dd>#${esc(mi.current_deadline)} · epochs ${esc(mi.current_deadline_open)}–${esc(mi.current_deadline_close)}
+      <span class="muted">(${dlLeft > 0 ? "closes in " + esc(dur(dlLeft * EPOCH_SECONDS)) : "closed"})</span></dd>
+    <dt>Period start</dt><dd>${esc(mi.proving_period_start)} <span class="muted">· deadline 0 opens daily at ${esc(epochClock(nextPeriodStart(mi)))}</span></dd>
+  </dl>`;
+  // The bar's width is set here: the page's policy allows no style attribute.
+  for (const b of el.querySelectorAll("[data-w]")) b.style.width = b.dataset.w + "%";
+}
+function nextPeriodStart(mi) {
+  let p = Number(mi.proving_period_start);
+  if (!Number.isFinite(p) || !Number.isFinite(Number(mi.height))) return null;
+  while (p <= mi.height) p += 2880;
+  return p;
+}
+
+// A duty card: the daemon's status, or why it is offline (buttons disabled).
+function offline(sys, name, err) {
+  const c = component(sys, name);
+  if (c && !c.configured) return `${name} is not configured in this front end.`;
+  if (c && !c.reachable) return `${name} is down: ${c.error || "unreachable"}`;
+  return err || `${name}: no status`;
+}
+function switchButtons(prefix, st, up) {
+  if (!st) return `<button disabled>Pause</button>`;
+  return st.enabled
+    ? `<button class="danger" data-pause="${esc(prefix)}" ${up ? "" : "disabled"}>Pause</button>`
+    : `<button data-resume="${esc(prefix)}" ${up ? "" : "disabled"}>Resume</button>`;
+}
+function switchChip(st, bad) {
+  return st.enabled ? chip("on", "ok") : chip("paused", bad ? "bad" : "") + (st.switch && st.switch.paused_reason ? ` <span class="muted">${esc(st.switch.paused_reason)}</span>` : "");
+}
+
+function renderWdPoSt(st, sys, err) {
+  const el = $("wdpost");
+  $("wd-buttons").innerHTML = switchButtons("wdpost", st, !!st) + ` <button class="spend" id="trigger-wpost" ${st ? "" : "disabled"}>Prove now</button>`;
+  if (!st) { el.innerHTML = `<p class="offline">${esc(offline(sys, "wdpost", err))}</p>`; return; }
+  const cd = st.current_deadline;
+  const recent = (st.recent || []).map((r) =>
+    `<tr><td>#${esc(r.deadline)}</td><td>${esc(r.open)}–${esc(r.close)}</td><td>${chip(r.outcome, r.outcome === "submitted" || r.outcome === "already_proven" ? "ok" : r.outcome === "empty" ? "" : "bad")}</td><td class="muted">${esc(ago(r.at))}</td></tr>`).join("");
+  el.innerHTML = `
+    <div class="row mb8">
+      ${switchChip(st, true)}
+      ${st.watcher_running ? chip("head watcher running", "ok") : chip("head watcher stopped", "bad")}
+      ${st.busy ? chip("proving now", "warn") : ""}
+      <span class="muted">head ${esc(st.head_height ?? "—")}, seen ${esc(st.head_seen_ago || "—")} ago</span>
+    </div>
+    ${cd ? `<p class="muted m4">Current deadline #${esc(cd.index)}, epochs ${esc(cd.open)}–${esc(cd.close)} (period ${esc(cd.period_start)})</p>` : ""}
+    ${recent ? `<table><tr><th>Deadline</th><th>Epochs</th><th>Outcome</th><th>When</th></tr>${recent}</table>` : `<span class="muted">no deadline handled yet</span>`}`;
+}
+
+function renderWinPoSt(st, sys, err) {
+  const el = $("winpost");
+  $("win-buttons").innerHTML = switchButtons("winpost", st, !!st);
+  if (!st) { el.innerHTML = `<p class="offline">${esc(offline(sys, "winpost", err))}</p>`; return; }
+  const s = st.stats || {};
+  el.innerHTML = `
+    <div class="row mb8">
+      ${switchChip(st, false)}
+      ${st.watcher_running ? chip("head watcher running", "ok") : chip("head watcher stopped", "bad")}
+    </div>
+    <p class="muted m4">${esc(s.rounds_checked || 0)} rounds checked · ${esc(s.rounds_ineligible || 0)} ineligible · ${esc(s.wins || 0)} wins · ${esc(s.blocks_submitted || 0)} blocks · ${esc(s.errors || 0)} errors</p>
+    ${s.last_round ? `<p class="muted m4">last round ${esc(s.last_round)}: ${esc(s.last_outcome)}${s.last_error ? ` · <span class="bad">${esc(s.last_error)}</span>` : ""}</p>` : ""}
+    ${Array.isArray(st.mined_rounds) && st.mined_rounds.length ? `<p class="muted m4">mined rounds: ${esc(st.mined_rounds.join(", "))}</p>` : ""}`;
+}
+
+function nextButton(row) {
+  const a = steps[row.state];
+  if (!a) return "";
+  const t = toolMeta(a.tool);
+  const label = a.args && a.args.step ? a.args.step : String(a.tool).replace(/^sector_/, "").replace(/_/g, " ");
+  const cls = t && t.kind === "spends" ? "spend" : t && t.destructive ? "danger" : "primary";
+  return `<button class="${cls}" data-next="${esc(row.sealer)}/${esc(row.number)}" ${row.job ? "disabled" : ""}>${esc(label)}</button>`;
+}
+const isOpen = (sealer, n) => openSector && openSector.sealer === sealer && openSector.number === n;
+
+function renderSectors(list, err) {
+  const el = $("sectors");
+  if (!list) { el.innerHTML = `<span class="muted">${esc(err || "—")}</span>`; return; }
+  const rows = list.rows || [];
+  const missing = (list.missing || []).map((m) => `<p class="offline">sealer ${esc(m.sealer)} is missing from this list: ${esc(m.error)}</p>`).join("");
+  if (!rows.length) { el.innerHTML = missing + `<span class="muted">No sectors. Use "New sector" to start one.</span>`; return; }
+  rows.sort((a, b) => String(a.sealer || "").localeCompare(String(b.sealer || "")) || a.number - b.number);
+  el.innerHTML = missing + `<table><tr>${multi() ? "<th>Sealer</th>" : ""}<th>#</th><th>State</th><th>Job</th><th>Next</th><th></th><th>Updated</th></tr>` +
+    rows.map((r) => `<tr class="click ${isOpen(r.sealer, r.number) ? "sel" : ""}" data-sector="${esc(r.sealer)}/${esc(r.number)}">
+      ${multi() ? `<td>${esc(r.sealer)}</td>` : ""}
+      <td><b>${esc(r.number)}</b></td>
+      <td>${chip(r.state, STATE_CLASS[r.state])}${r.last_error ? `<div class="bad">${esc(r.last_error)}</div>` : ""}</td>
+      <td class="mono">${r.job ? esc(r.job) : ""}</td>
+      <td>${esc(r.next)}</td>
+      <td>${nextButton(r)}</td>
+      <td class="muted">${esc(ago(r.updated_at))}</td></tr>`).join("") + `</table>`;
+}
+
+async function renderSectorDetail() {
+  const el = $("sector-detail");
+  if (!openSector) { el.innerHTML = ""; return; }
+  const shown = openSector;
+  let st, err;
+  try { st = await api("sector_status", { sealer: shown.sealer, sector: shown.number }); }
+  catch (e) { err = e; }
+  if (openSector !== shown) return; // closed, or another one opened, meanwhile
+  if (err) { el.innerHTML = `<p class="bad">${esc(err.message)}</p>`; return; }
+  const kv = [
+    ["Sealer", esc(openSector.sealer)],
+    ["State", chip(st.state, STATE_CLASS[st.state]) + (st.busy ? " " + chip("busy: " + st.busy, "warn") : "")],
+    ["Next", esc(st.next)],
+    ["CommR", `<span class="mono">${esc(st.comm_r || "—")}</span>`],
+    ["Ticket", st.ticket_epoch ? `epoch ${esc(st.ticket_epoch)}` : "—"],
+    ["Pre-commit", st.precommit_epoch ? `epoch ${esc(st.precommit_epoch)} · deposit ${esc(fil(st.precommit_deposit_fil))}` : "—"],
+    ["Seed", st.seed_epoch ? `epoch ${esc(st.seed_epoch)} · ready ${esc(epochClock(Number(st.seed_epoch) + 6))}` : "—"],
+    ["On chain", st.on_chain ? `<span class="mono">${esc(JSON.stringify(st.on_chain))}</span>` : "—"],
+  ];
+  const events = (st.events || []).slice().reverse().map((e) =>
+    `<tr><td class="muted">${esc(new Date(e.at).toLocaleString())}</td><td>${esc(e.step)}</td><td>${esc(e.note || "")}</td></tr>`).join("");
+  const removable = !st.precommit_epoch && !st.precommit_cid;
+  el.innerHTML = `<h2 class="mt16"><span class="grow">Sector ${esc(st.number)}</span>
+      <button data-sector-run="check">check</button>
+      ${removable ? `<button class="danger" id="sector-remove">remove</button>` : ""}
+      <button id="sector-close">close</button></h2>
+    <dl>${kv.map(([k, html]) => `<dt>${esc(k)}</dt><dd>${html}</dd>`).join("")}</dl>
+    ${st.last_error ? `<pre class="bad">${esc(JSON.stringify(st.last_error, null, 2))}</pre>` : ""}
+    <details class="mt8"><summary class="muted">event history (${esc((st.events || []).length)})</summary>
+      <table>${events}</table></details>
+    <details><summary class="muted">raw</summary><pre>${esc(JSON.stringify(st, null, 2))}</pre></details>`;
+}
+
+function renderDeadlines(dl, err) {
+  const el = $("deadlines");
+  if (!dl) { el.innerHTML = `<span class="muted">${esc(err || "—")}</span>`; return; }
+  const rows = dl.deadlines || [];
+  if (!rows.length) {
+    el.innerHTML = `<span class="muted">No deadline holds sectors yet (current deadline #${esc(dl.current)}). Sectors are assigned one at prove-commit.</span>`;
+    return;
+  }
+  el.innerHTML = `<table><tr><th>#</th><th>Next opens</th><th>Partitions</th><th>Live</th><th>Active</th><th>Faulty</th><th>Recovering</th><th>Unproven</th><th>This period</th></tr>` +
+    rows.map((d) => `<tr ${d.index === dl.current ? 'class="sel"' : ""}>
+      <td><b>${esc(d.index)}</b>${d.index === dl.current ? " " + chip("open", "warn") : ""}</td>
+      <td>${esc(d.next_open)} <span class="muted">${esc(epochClock(d.next_open))}</span></td>
+      <td>${esc(d.partitions)}</td><td>${esc(d.live)}</td><td>${esc(d.active)}</td>
+      <td>${d.faulty ? chip(d.faulty, "bad") : 0}</td><td>${esc(d.recovering)}</td><td>${esc(d.unproven)}</td>
+      <td>${d.proven_this_period ? chip("proven", "ok") : chip("not yet", "")}</td></tr>`).join("") + `</table>`;
+}
+
+// The miner's sectors as the chain has them, whoever sealed them. The table
+// above shows what the sealers keep locally.
+const CHAIN_STATE_CLASS = { active: "ok", unproven: "warn", faulty: "bad", recovering: "warn", terminated: "bad" };
+function renderChainSectors(cs, err) {
+  const el = $("chain-sectors");
+  $("chain-sectors-count").textContent = "";
+  if (!cs) { el.innerHTML = `<span class="muted">${esc(err || "—")}</span>`; return; }
+  const rows = cs.sectors || [];
+  if (!rows.length) { el.innerHTML = `<span class="muted">The miner has no sectors on chain yet.</span>`; return; }
+  $("chain-sectors-count").textContent = rows.length + (rows.length === 1 ? " sector" : " sectors");
+  const days = (s) => Math.round((s.expiration - cs.height) * EPOCH_SECONDS / 86400);
+  el.innerHTML = `<table><tr><th>#</th><th>State</th><th>PoRep</th><th>Data</th><th>Deadline</th><th>Next opens</th><th>Activated</th><th>Expires</th><th>Pledge</th></tr>` +
+    rows.map((s) => `<tr>
+      <td><b>${esc(s.number)}</b></td>
+      <td>${chip(s.state, CHAIN_STATE_CLASS[s.state])}</td>
+      <td>${esc(s.porep)} <span class="muted">(${esc(s.seal_proof)})</span></td>
+      <td>${s.has_data ? chip("data", "ok") : `<span class="muted">empty</span>`}</td>
+      <td>${s.deadline == null ? "" : `${esc(s.deadline)}<span class="muted"> / partition ${esc(s.partition)}</span>`}${s.deadline === cs.current_deadline ? " " + chip("open", "warn") : ""}</td>
+      <td>${s.next_open ? `${esc(s.next_open)} <span class="muted">${esc(epochClock(s.next_open))}</span>` : ""}</td>
+      <td>${esc(s.activation)}</td>
+      <td>${esc(s.expiration)} <span class="muted">${s.expiration > cs.height ? "in " + esc(days(s)) + " d" : "past"}</span></td>
+      <td>${esc(s.initial_pledge_fil)}</td></tr>`).join("") + `</table>`;
+}
+
+function renderJobs(list, err) {
+  const el = $("jobs");
+  if (!list) { el.innerHTML = `<span class="muted">${esc(err || "—")}</span>`; return; }
+  const rows = (list.rows || []).slice().sort((a, b) => String(b.started_at || "").localeCompare(String(a.started_at || ""))).slice(0, 30);
+  const missing = (list.missing || []).map((m) => `<p class="offline">sealer ${esc(m.sealer)}: ${esc(m.error)}</p>`).join("");
+  if (!rows.length) { el.innerHTML = missing + `<span class="muted">No jobs yet.</span>`; return; }
+  const sel = (j) => openJob && openJob.sealer === j.sealer && openJob.id === j.id;
+  el.innerHTML = missing + `<table><tr>${multi() ? "<th>Sealer</th>" : ""}<th>Job</th><th>Task</th><th>Sector</th><th>State</th><th>Duration</th><th>Started</th><th></th></tr>` +
+    rows.map((j) => `<tr class="click ${sel(j) ? "sel" : ""}" data-job="${esc(j.sealer)}/${esc(j.id)}">
+      ${multi() ? `<td>${esc(j.sealer)}</td>` : ""}
+      <td class="mono">${esc(j.id)}</td><td>${esc(j.task)}</td><td>${esc(j.sector ?? "")}</td>
+      <td>${chip(j.state, JOB_CLASS[j.state])}</td>
+      <td>${esc(j.state === "running" ? dur((Date.now() - new Date(j.started_at)) / 1000) : ms(j.duration_ms))}</td>
+      <td class="muted">${esc(ago(j.started_at))}</td>
+      <td>${j.state === "running" ? `<button class="danger" data-cancel="${esc(j.sealer)}/${esc(j.id)}">cancel</button>` : ""}</td></tr>`).join("") + `</table>`;
+}
+
+async function renderJobDetail() {
+  const el = $("job-detail");
+  if (!openJob) { el.innerHTML = ""; return; }
+  const shown = openJob;
+  let j, err;
+  try { j = await api("job_status", { sealer: shown.sealer, id: shown.id }); }
+  catch (e) { err = e; }
+  if (openJob !== shown) return; // closed, or another one opened, meanwhile
+  el.innerHTML = err ? `<p class="bad">${esc(err.message)}</p>`
+    : `<h2 class="mt16"><span class="grow">Job ${esc(j.id)}</span><button id="job-close">close</button></h2><pre>${esc(JSON.stringify(j, null, 2))}</pre>`;
+}
+
+// ---------- refresh ----------
+const has = (name) => !!toolMeta(name);
+let metaErr = "";
+function renderBanner() {
+  const banner = $("banner");
+  const shown = [metaErr, errs.sys, errs.ns].filter(Boolean);
+  banner.style.display = shown.length ? "block" : "none";
+  banner.innerHTML = shown.map(esc).join("<br>");
+}
+const drawWd = () => renderWdPoSt(state.wd, state.sys, errs.wd);
+const drawWin = () => renderWinPoSt(state.win, state.sys, errs.win);
+const drawMiner = () => renderMiner(state.mi, state.ns, errs.mi);
+const drawDeadlines = () => renderDeadlines(state.dl, errs.dl);
+const drawChain = () => renderChainSectors(state.cs, errs.cs);
+// Each panel is loaded on its own: its call, and what to draw again when the
+// answer (or the lack of one) is in. A daemon that doesn't answer leaves its
+// panel with "no answer" while the others go on.
+const PANELS = {
+  sys: { tool: "system_status", draw() { renderBanner(); renderServices(state.sys, errs.sys); drawWd(); drawWin(); } },
+  ns: { tool: "node_status", draw() { renderBanner(); renderHeader(state.ns); drawMiner(); drawDeadlines(); drawChain(); } },
+  mi: { tool: "miner_info", draw: drawMiner },
+  dl: { tool: "miner_deadlines", draw: drawDeadlines },
+  wd: { tool: "wdpost_status", draw: drawWd },
+  win: { tool: "winpost_status", draw: drawWin },
+  sec: { tool: "sector_list", draw() { renderSectors(state.sec, errs.sec); } },
+  cs: { tool: "miner_sectors", draw: drawChain },
+  jobs: { tool: "job_list", args: { limit: 20 }, draw() { renderJobs(state.jobs, errs.jobs); } },
+};
+const loading = {};
+async function load(key) {
+  if (loading[key]) return; // the last call is still out; it ends by itself
+  loading[key] = true;
+  const p = PANELS[key];
+  try {
+    if (!has(p.tool)) throw new Error(p.tool + " is not available");
+    state[key] = await api(p.tool, p.args);
+    delete errs[key];
+    $("h-updated").textContent = new Date().toLocaleTimeString();
+  } catch (e) {
+    delete state[key];
+    errs[key] = e.message;
+  } finally {
+    loading[key] = false;
+  }
+  p.draw();
+}
+function refresh() {
+  for (const key of Object.keys(PANELS)) load(key);
+  $("new-sector").disabled = !has("sector_create");
+  renderSectorDetail();
+  renderJobDetail();
+}
+
+// ---------- tool forms ----------
+function renderToolForm() {
+  const t = toolMeta($("tool-pick").value);
+  if (!t) return;
+  $("tool-desc").innerHTML = `${chip(t.kind, t.kind === "spends" ? "warn" : t.kind === "read" ? "" : "ok")} ${t.destructive ? chip("destructive", "bad") : ""} ${chip(t.component + (t.sealers ? " " + t.sealers.join(",") : ""), "")} ${esc(t.desc)}`;
+  const props = (t.input_schema && t.input_schema.properties) || {};
+  const req = new Set((t.input_schema && t.input_schema.required) || []);
+  const form = $("tool-form");
+  form.innerHTML = Object.entries(props).map(([k, p]) => {
+    p = p || {};
+    const type = Array.isArray(p.type) ? p.type.find((x) => x !== "null") : p.type;
+    let input;
+    if (Array.isArray(p.enum)) input = `<select data-arg="${esc(k)}" data-type="string">${req.has(k) ? "" : `<option value=""></option>`}${p.enum.map((v) => `<option>${esc(v)}</option>`).join("")}</select>`;
+    else if (type === "boolean") input = `<input type="checkbox" data-arg="${esc(k)}" data-type="boolean">`;
+    else input = `<input data-arg="${esc(k)}" data-type="${esc(type)}" ${type === "integer" || type === "number" ? 'type="number" min="0"' : 'type="text"'} ${req.has(k) ? "required" : ""} placeholder="${req.has(k) ? "required" : "optional"}">`;
+    return `<label>${esc(k)}</label>${input}${p.description ? `<div class="hint">${esc(p.description)}</div>` : ""}`;
+  }).join("") || `<span class="muted all">No arguments.</span>`;
+  const btn = $("tool-run");
+  btn.className = t.kind === "spends" ? "spend" : t.destructive ? "danger" : "primary";
+}
+function toolArgs() {
+  const args = {};
+  for (const el of $("tool-form").querySelectorAll("[data-arg]")) {
+    const k = el.dataset.arg, ty = el.dataset.type;
+    if (ty === "boolean") { if (el.checked) args[k] = true; continue; }
+    if (el.value === "") continue;
+    args[k] = ty === "integer" || ty === "number" ? Number(el.value) : el.value;
+  }
+  return args;
+}
+function renderToolPick() {
+  const order = { read: 0, local: 1, spends: 2 };
+  const cur = $("tool-pick").value;
+  $("tool-pick").innerHTML = meta.tools.slice().sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name))
+    .map((t) => `<option value="${esc(t.name)}">${esc(t.name)} — ${esc(t.title)}${t.kind === "spends" ? " (spends)" : t.destructive ? " (destructive)" : ""}</option>`).join("");
+  if (cur && toolMeta(cur)) $("tool-pick").value = cur;
+  renderToolForm();
+}
+
+// "sealer/rest" keys used in data attributes.
+function splitKey(k) { const i = k.indexOf("/"); return [k.slice(0, i), k.slice(i + 1)]; }
+
+// ---------- events ----------
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button, tr.click");
+  if (!b) return;
+  if (b.closest("#auth")) return; // the token form submits itself
+  if (b.id === "refresh") return refresh();
+  if (b.id === "new-sector") return run("sector_create", multi() ? { sealer: $("new-sealer").value } : {});
+  if (b.id === "trigger-wpost") return run("wdpost_trigger");
+  if (b.id === "log-clear") { $("log").innerHTML = ""; return; }
+  if (b.id === "sector-close") { openSector = null; return renderSectors(state.sec, errs.sec), renderSectorDetail(); }
+  if (b.id === "job-close") { openJob = null; return renderJobs(state.jobs, errs.jobs), renderJobDetail(); }
+  if (b.id === "sector-remove") {
+    const removed = openSector;
+    if (await run("sector_remove", { sealer: removed.sealer, sector: removed.number }) !== null && openSector === removed) { openSector = null; renderSectorDetail(); }
+    return;
+  }
+  if (b.id === "tool-run") {
+    const form = $("tool-form");
+    for (const el of form.querySelectorAll("[required]")) if (!el.value) { el.focus(); return; }
+    return run($("tool-pick").value, toolArgs());
+  }
+  if (b.dataset.sectorRun) return run("sector_run", { sealer: openSector.sealer, sector: openSector.number, step: b.dataset.sectorRun });
+  if (b.dataset.next !== undefined) {
+    ev.stopPropagation();
+    const [sealer, num] = splitKey(b.dataset.next);
+    const n = Number(num);
+    const row = ((state.sec && state.sec.rows) || []).find((r) => r.sealer === sealer && r.number === n);
+    const a = row && steps[row.state];
+    if (a) return run(a.tool, { sealer, sector: n, ...(a.args || {}) });
+    return;
+  }
+  if (b.dataset.pause) {
+    const reason = prompt(`Reason for pausing ${b.dataset.pause} (kept in its status):`, "");
+    if (reason === null) return;
+    return run(b.dataset.pause + "_pause", { reason }); // asks, with what pausing costs
+  }
+  if (b.dataset.resume) return run(b.dataset.resume + "_resume");
+  if (b.dataset.cancel) {
+    ev.stopPropagation();
+    const [sealer, id] = splitKey(b.dataset.cancel);
+    return run("job_cancel", { sealer, id });
+  }
+  if (b.dataset.sector !== undefined) {
+    const [sealer, num] = splitKey(b.dataset.sector);
+    const n = Number(num);
+    openSector = isOpen(sealer, n) ? null : { sealer, number: n };
+    renderSectors(state.sec, errs.sec);
+    return renderSectorDetail();
+  }
+  if (b.dataset.job) {
+    const [sealer, id] = splitKey(b.dataset.job);
+    openJob = openJob && openJob.sealer === sealer && openJob.id === id ? null : { sealer, id };
+    renderJobs(state.jobs, errs.jobs);
+    return renderJobDetail();
+  }
+});
+$("tool-pick").addEventListener("change", renderToolForm);
+
+async function loadMeta() {
+  let m;
+  try {
+    m = await request("/api/meta", {}, 20);
+    if (!m || m.error) throw new Error((m && m.error) || "empty reply");
+  } catch (e) {
+    metaErr = "Can't load /api/meta: " + e.message;
+    renderBanner();
+    throw e;
+  }
+  metaErr = "";
+  renderBanner();
+  meta = m;
+  meta.tools = meta.tools || [];
+  meta.sealers = meta.sealers || [];
+  meta.read_timeout_s = Number(meta.read_timeout_s) || 15;
+  meta.chain_timeout_s = Number(meta.chain_timeout_s) || 120;
+  meta.call_timeout_s = Number(meta.call_timeout_s) || 1800;
+  $("new-sealer").style.display = multi() ? "" : "none";
+  $("new-sealer").innerHTML = meta.sealers.map((n) => `<option>${esc(n)}</option>`).join("");
+  renderToolPick();
+  for (const s of meta.sealers) {
+    try { steps = (await api("sector_steps", { sealer: s })) || {}; break; } catch { /* next sealer */ }
+  }
+}
+
+(async function init() {
+  setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+  setInterval(() => { if (!document.hidden) loadMeta().catch(() => {}); }, 60000);
+  await loadMeta().catch(() => {});
+  refresh();
+})();
+</script>
+</body>
+</html>

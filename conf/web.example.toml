@@ -1,0 +1,38 @@
+# filharmony-web configuration. Copy to run/web.toml (git-ignored).
+# Relative paths resolve against this file's directory: from web/run/, the
+# tokens below are in the run/tokens/ dir next to the repos, which the daemons
+# share. Every [assembly.*] entry is optional: absent means "not configured".
+
+# Whoever can use the page controls the miner, spending FIL included. Without
+# token_file it must listen on this machine only (127.0.0.1); any other
+# address, like ":8642" for the whole network, is refused without a token.
+listen = "127.0.0.1:8642"
+# The token the page asks for, once per browser tab. Recommended on 127.0.0.1
+# too: without one, any process on this machine can drive the miner.
+# token_file = "../../run/tokens/web"
+# Host names the page may be opened under, besides localhost and IP addresses.
+# hosts = ["miner.lan"]
+state_dir = "state"           # tool cache: tools of a daemon that is down stay listed
+
+[assembly.node]               # for the chain views (node_status, miner_info, miner_deadlines)
+api_url = "http://127.0.0.1:1234/rpc/v1"
+token_file = "../../run/tokens/node"
+network = "dragonfly"
+network_version = 29
+
+[assembly.miner]
+actor = ""                    # the miner, like "t0XXXX"; set once the admin sealer created it
+
+[assembly.wdpost]
+url = "http://127.0.0.1:8701"
+token_file = "../../run/tokens/wdpost"
+
+[assembly.winpost]
+url = "http://127.0.0.1:8702"
+token_file = "../../run/tokens/winpost"
+
+[[assembly.sealer]]
+name = "host1"
+url = "http://127.0.0.1:8711"
+token_file = "../../run/tokens/sealer-host1"
+
