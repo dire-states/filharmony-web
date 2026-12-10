@@ -10,7 +10,8 @@ The page shows:
 - **Miner** and **Proving deadlines**: read from the chain through `[assembly.node]`;
 - **Window PoSt** and **Block production**: the wdpost and winpost status, with pause/resume. A daemon that is offline shows why, and its buttons are disabled;
 - **Sectors** and **Jobs** from every sealer, with a sealer column when there are several. "New sector" has a sealer picker, and each row has a next-step button (from the sealer's `sector_steps`);
-- **Sectors on chain**: every sector the miner actor has, whoever sealed it (`miner_sectors`): state, PoRep type, data, deadline and when it opens, expiration, pledge. A sector sealed elsewhere and copied in, like the NI sealer's, shows here and not under Sectors;
+- **NI sealer**: a nisealer listed as an `[[assembly.sealer]]` shows under Services (with its sector states) and under Sectors and Jobs, its rows marked NI, without next-step buttons: it seals by itself, and its sectors are committed by hand with `filharmony-nicommit`. "New sector" on it runs `ni_sector_create`;
+- **Sectors on chain**: every sector the miner actor has, whoever sealed it (`miner_sectors`): state, PoRep type, data, deadline and when it opens, expiration, pledge. A sector sealed elsewhere and copied in, like the NI sealer's once committed, shows here;
 - **All tools**: a form for any tool, built from its schema.
 
 **Confirmation.** A tool that spends FIL (kind `spends`) and a tool its daemon marks as destructive (it deletes files or stops a duty: pausing Window PoSt or block production, removing a sector, aborting a Snap Deal, cancelling a job) asks in a dialog that says what it does, whether it is started from its own button or from All tools.
@@ -20,7 +21,7 @@ The page shows:
 ## Requirements
 
 - Linux, Go 1.27.3 or later.
-- The `common` repo checked out next to this one: `go.mod` has `replace filharmony/common => ../common`.
+- The `common` repo checked out next to this one: `go.mod` has `replace github.com/dire-states/filharmony-common => ../common`.
 - The daemons to talk to (wdpost, winpost, sealers) and, for the chain views, a Lotus node; and the token file of each. Token files must be readable by their owner only.
 - To serve anything but this machine, a token of its own:
 

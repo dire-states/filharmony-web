@@ -222,6 +222,9 @@ const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"'`]/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const toolMeta = (name) => meta.tools.find((t) => t.name === name);
 const multi = () => meta.sealers.length > 1;
+// A NI sealer (nisealer): its list and status tools answer under the plain
+// names, but it seals by itself and its sectors are committed by hand.
+const isNI = (sealer) => ((toolMeta("ni_sector_create") || {}).sealers || []).includes(sealer);
 
 // The token of a server that has token_file set. It lives in this tab's
 // sessionStorage and goes out only in the Authorization header.
@@ -338,7 +341,7 @@ const STATE_CLASS = {
   finalized: "ok", proven: "ok", seed_ready: "warn", c2_done: "warn", precommitted: "",
   precommit_sent: "warn", provecommit_sent: "warn", removed: "bad",
   snap_staged: "warn", snap_encoded: "warn", snap_proved: "warn", snap_sent: "warn",
-  upgraded: "ok", upgraded_finalized: "ok",
+  upgraded: "ok", upgraded_finalized: "ok", ready: "ok",
 };
 const JOB_CLASS = { done: "ok", running: "warn", failed: "bad", canceled: "bad", interrupted: "bad" };
 
@@ -452,7 +455,8 @@ function renderServices(sys, err) {
     if (c.url) lines.push(`<span class="mono muted" title="address this front end connects to">${esc(c.url)}</span>`);
     if (c.listen && !(c.url || "").endsWith("//" + c.listen)) lines.push(`<span class="mono muted" title="where the daemon listens">listens ${esc(c.listen)}</span>`);
     if (c.reachable) lines.push(`<span class="muted">${c.version ? "v" + esc(c.version) : ""}${c.uptime ? " · up " + esc(c.uptime) : ""}${c.component === "node" && c.detail && c.detail.height != null ? " · height " + esc(c.detail.height) : ""}</span>`);
-    if (c.component === "sealer" && c.detail && c.detail.sector_numbers) lines.push(`<span class="muted">sectors ${esc(c.detail.sector_numbers)}${c.detail.admin ? " · admin" : ""}</span>`);
+    if (c.component === "sealer" && c.detail && c.detail.sector_numbers) lines.push(`<span class="muted">sectors ${esc(c.detail.sector_numbers)}${c.detail.admin ? " · admin" : ""}${isNI(c.name) ? " · NI-PoRep" : ""}</span>`);
+    if (c.component === "sealer" && isNI(c.name) && c.detail && c.detail.states) lines.push(`<span class="muted">${Object.entries(c.detail.states).map(([s, n]) => esc(n) + " " + esc(s)).join(" · ")}${c.detail.jobs_running ? " · " + esc(c.detail.jobs_running) + " jobs running" : ""}</span>`);
     return `<div class="svc ${cls}" title="${esc(why.join("\n"))}"><div class="top"><span class="name">${esc(label)}</span>${st}</div>
       ${lines.join("")}
       ${why.length ? `<span class="small ${c.reachable ? "muted" : "offline"}">${esc(why[0])}</span>` : ""}</div>`;
@@ -543,6 +547,7 @@ function renderWinPoSt(st, sys, err) {
 }
 
 function nextButton(row) {
+  if (row.ni) return ""; // a NI sealer goes on by itself; steps are a normal sealer's
   const a = steps[row.state];
   if (!a) return "";
   const t = toolMeta(a.tool);
@@ -562,8 +567,8 @@ function renderSectors(list, err) {
   el.innerHTML = missing + `<table><tr>${multi() ? "<th>Sealer</th>" : ""}<th>#</th><th>State</th><th>Job</th><th>Next</th><th></th><th>Updated</th></tr>` +
     rows.map((r) => `<tr class="click ${isOpen(r.sealer, r.number) ? "sel" : ""}" data-sector="${esc(r.sealer)}/${esc(r.number)}">
       ${multi() ? `<td>${esc(r.sealer)}</td>` : ""}
-      <td><b>${esc(r.number)}</b></td>
-      <td>${chip(r.state, STATE_CLASS[r.state])}${r.last_error ? `<div class="bad">${esc(r.last_error)}</div>` : ""}</td>
+      <td><b>${esc(r.number)}</b>${r.ni ? " " + chip("NI", "") : ""}</td>
+      <td>${chip(r.state, STATE_CLASS[r.state])}${r.on_chain && r.on_chain.committed ? " " + chip("on chain", "ok") : ""}${r.on_chain && r.on_chain.other_replica ? " " + chip("number taken", "bad") : ""}${r.last_error ? `<div class="bad">${esc(r.last_error)}</div>` : ""}</td>
       <td class="mono">${r.job ? esc(r.job) : ""}</td>
       <td>${esc(r.next)}</td>
       <td>${nextButton(r)}</td>
@@ -579,7 +584,17 @@ async function renderSectorDetail() {
   catch (e) { err = e; }
   if (openSector !== shown) return; // closed, or another one opened, meanwhile
   if (err) { el.innerHTML = `<p class="bad">${esc(err.message)}</p>`; return; }
-  const kv = [
+  const ni = isNI(shown.sealer);
+  const kv = ni ? [
+    ["Sealer", esc(shown.sealer) + " " + chip("NI-PoRep", "")],
+    ["State", chip(st.state, STATE_CLASS[st.state]) + (st.busy ? " " + chip("busy: " + st.busy, "warn") : "")],
+    ["Next", esc(st.next)],
+    ["CommR", `<span class="mono">${esc(st.comm_r || "—")}</span>`],
+    ["Ticket", st.ticket_epoch != null ? `epoch ${esc(st.ticket_epoch)}` : "—"],
+    ["Commit before", st.commit_before_epoch ? `epoch ${esc(st.commit_before_epoch)}` : "—"],
+    ["On chain", st.on_chain ? (st.on_chain.committed ? `committed, activated at epoch ${esc(st.on_chain.activation)}` : "the number holds another replica") : "—"],
+    ["Files", st.dir ? `<span class="mono">${esc(st.dir)}</span>` : "—"],
+  ] : [
     ["Sealer", esc(openSector.sealer)],
     ["State", chip(st.state, STATE_CLASS[st.state]) + (st.busy ? " " + chip("busy: " + st.busy, "warn") : "")],
     ["Next", esc(st.next)],
@@ -591,9 +606,9 @@ async function renderSectorDetail() {
   ];
   const events = (st.events || []).slice().reverse().map((e) =>
     `<tr><td class="muted">${esc(new Date(e.at).toLocaleString())}</td><td>${esc(e.step)}</td><td>${esc(e.note || "")}</td></tr>`).join("");
-  const removable = !st.precommit_epoch && !st.precommit_cid;
+  const removable = !ni && !st.precommit_epoch && !st.precommit_cid;
   el.innerHTML = `<h2 class="mt16"><span class="grow">Sector ${esc(st.number)}</span>
-      <button data-sector-run="check">check</button>
+      ${ni ? "" : `<button data-sector-run="check">check</button>`}
       ${removable ? `<button class="danger" id="sector-remove">remove</button>` : ""}
       <button id="sector-close">close</button></h2>
     <dl>${kv.map(([k, html]) => `<dt>${esc(k)}</dt><dd>${html}</dd>`).join("")}</dl>
@@ -721,7 +736,7 @@ async function load(key) {
 }
 function refresh() {
   for (const key of Object.keys(PANELS)) load(key);
-  $("new-sector").disabled = !has("sector_create");
+  $("new-sector").disabled = !has("sector_create") && !has("ni_sector_create");
   renderSectorDetail();
   renderJobDetail();
 }
@@ -774,7 +789,10 @@ document.addEventListener("click", async (ev) => {
   if (!b) return;
   if (b.closest("#auth")) return; // the token form submits itself
   if (b.id === "refresh") return refresh();
-  if (b.id === "new-sector") return run("sector_create", multi() ? { sealer: $("new-sealer").value } : {});
+  if (b.id === "new-sector") {
+    const sealer = multi() ? $("new-sealer").value : meta.sealers[0];
+    return run(isNI(sealer) ? "ni_sector_create" : "sector_create", multi() ? { sealer } : {});
+  }
   if (b.id === "trigger-wpost") return run("wdpost_trigger");
   if (b.id === "log-clear") { $("log").innerHTML = ""; return; }
   if (b.id === "sector-close") { openSector = null; return renderSectors(state.sec, errs.sec), renderSectorDetail(); }
