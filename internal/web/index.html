@@ -336,6 +336,8 @@ function ago(iso) {
 }
 function ms(v) { return v ? dur(v / 1000) : ""; }
 function chip(text, cls) { return `<span class="chip ${esc(cls || "")}">${esc(text)}</span>`; }
+// An NI sector removed from its sealer after the hand-over lives on in the miner's sectors dir.
+function stateChip(r) { return r.state === "removed" && r.on_chain && r.on_chain.committed ? chip("handed over", "ok") : chip(r.state, STATE_CLASS[r.state]); }
 
 const STATE_CLASS = {
   finalized: "ok", proven: "ok", seed_ready: "warn", c2_done: "warn", precommitted: "",
@@ -568,7 +570,7 @@ function renderSectors(list, err) {
     rows.map((r) => `<tr class="click ${isOpen(r.sealer, r.number) ? "sel" : ""}" data-sector="${esc(r.sealer)}/${esc(r.number)}">
       ${multi() ? `<td>${esc(r.sealer)}</td>` : ""}
       <td><b>${esc(r.number)}</b>${r.ni ? " " + chip("NI", "") : ""}</td>
-      <td>${chip(r.state, STATE_CLASS[r.state])}${r.on_chain && r.on_chain.committed ? " " + chip("on chain", "ok") : ""}${r.on_chain && r.on_chain.other_replica ? " " + chip("number taken", "bad") : ""}${r.last_error ? `<div class="bad">${esc(r.last_error)}</div>` : ""}</td>
+      <td>${stateChip(r)}${r.on_chain && r.on_chain.committed ? " " + chip("on chain", "ok") : ""}${r.on_chain && r.on_chain.other_replica ? " " + chip("number taken", "bad") : ""}${r.last_error ? `<div class="bad">${esc(r.last_error)}</div>` : ""}</td>
       <td class="mono">${r.job ? esc(r.job) : ""}</td>
       <td>${esc(r.next)}</td>
       <td>${nextButton(r)}</td>
@@ -587,7 +589,7 @@ async function renderSectorDetail() {
   const ni = isNI(shown.sealer);
   const kv = ni ? [
     ["Sealer", esc(shown.sealer) + " " + chip("NI-PoRep", "")],
-    ["State", chip(st.state, STATE_CLASS[st.state]) + (st.busy ? " " + chip("busy: " + st.busy, "warn") : "")],
+    ["State", stateChip(st) + (st.busy ? " " + chip("busy: " + st.busy, "warn") : "")],
     ["Next", esc(st.next)],
     ["CommR", `<span class="mono">${esc(st.comm_r || "—")}</span>`],
     ["Ticket", st.ticket_epoch != null ? `epoch ${esc(st.ticket_epoch)}` : "—"],

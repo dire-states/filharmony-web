@@ -10,7 +10,7 @@ The page shows:
 - **Miner** and **Proving deadlines**: read from the chain through `[assembly.node]`;
 - **Window PoSt** and **Block production**: the wdpost and winpost status, with pause/resume. A daemon that is offline shows why, and its buttons are disabled;
 - **Sectors** and **Jobs** from every sealer, with a sealer column when there are several. "New sector" has a sealer picker, and each row has a next-step button (from the sealer's `sector_steps`);
-- **NI sealer**: a nisealer listed as an `[[assembly.sealer]]` shows under Services (with its sector states) and under Sectors and Jobs, its rows marked NI, without next-step buttons: it seals by itself, and its sectors are committed by hand with `filharmony-nicommit`. "New sector" on it runs `ni_sector_create`;
+- **NI sealer**: a nisealer listed as an `[[assembly.sealer]]` shows under Services (with its sector states) and under Sectors and Jobs, its rows marked NI, without next-step buttons: it seals by itself, and its sectors are committed by hand with `filharmony-nicommit`. A committed one is marked "on chain", and once its copy is removed from the nisealer it reads "handed over" instead of "removed". "New sector" on it runs `ni_sector_create`;
 - **Sectors on chain**: every sector the miner actor has, whoever sealed it (`miner_sectors`): state, PoRep type, data, deadline and when it opens, expiration, pledge. A sector sealed elsewhere and copied in, like the NI sealer's once committed, shows here;
 - **All tools**: a form for any tool, built from its schema.
 
